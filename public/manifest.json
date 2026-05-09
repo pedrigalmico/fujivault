@@ -1,0 +1,21 @@
+{
+  "name": "FujiVault",
+  "short_name": "FujiVault",
+  "description": "Discover beautiful Fujifilm film simulation recipes",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#C49060",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,65 +1,141 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+import { useState, useMemo, useCallback, useEffect } from "react";
+import Header from "@/components/Header";
+import MoodFilter from "@/components/MoodFilter";
+import FilmSimFilter from "@/components/FilmSimFilter";
+import MasonryGrid from "@/components/MasonryGrid";
+import CameraSelector from "@/components/CameraSelector";
+import { SEED_RECIPES } from "@/data/seed-recipes";
+import { isRecipeCompatible } from "@/lib/compatibility";
+import { getCameraSensorGen } from "@/lib/cameras";
+import type { SensorGen } from "@/lib/types";
+
+export default function HomePage() {
+  const [cameraModel, setCameraModel] = useState<string | null>(null);
+  const [sensorGen, setSensorGen] = useState<SensorGen | undefined>();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedMood, setSelectedMood] = useState("All");
+  const [selectedSim, setSelectedSim] = useState("All");
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  // Check localStorage on mount
+  useEffect(() => {
+    const saved = localStorage.getItem("fv_camera");
+    if (saved) {
+      const { model, gen } = JSON.parse(saved);
+      setCameraModel(model);
+      setSensorGen(gen);
+    } else {
+      setShowOnboarding(true);
+    }
+  }, []);
+
+  const handleCameraSelect = useCallback(
+    (model: string, gen: SensorGen) => {
+      setCameraModel(model);
+      setSensorGen(gen);
+      localStorage.setItem("fv_camera", JSON.stringify({ model, gen }));
+      setShowCameraModal(false);
+      setShowOnboarding(false);
+    },
+    []
+  );
+
+  const handleSkip = useCallback(() => {
+    localStorage.setItem("fv_camera", JSON.stringify({ model: null, gen: null }));
+    setShowOnboarding(false);
+  }, []);
+
+  const filteredRecipes = useMemo(() => {
+    let results = SEED_RECIPES.filter((r) => r.status === "published");
+
+    // Camera compatibility filter
+    if (sensorGen) {
+      results = results.filter((r) =>
+        isRecipeCompatible(r.minSensorGen, sensorGen)
+      );
+    }
+
+    // Mood filter
+    if (selectedMood !== "All") {
+      results = results.filter((r) => r.moods.includes(selectedMood));
+    }
+
+    // Film sim filter
+    if (selectedSim !== "All") {
+      results = results.filter((r) => r.filmSimulation === selectedSim);
+    }
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      results = results.filter(
+        (r) =>
+          r.name.toLowerCase().includes(q) ||
+          r.description.toLowerCase().includes(q) ||
+          r.filmSimulation.toLowerCase().includes(q) ||
+          r.moods.some((m) => m.toLowerCase().includes(q))
+      );
+    }
+
+    return results;
+  }, [sensorGen, selectedMood, selectedSim, searchQuery]);
+
+  // Onboarding screen
+  if (showOnboarding) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-bg-primary px-5">
+        <div className="mb-8 text-center">
+          <h1 className="font-display font-extrabold text-3xl mb-2">
+            <span className="text-accent">Fuji</span>Vault
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-text-secondary text-sm">
+            Discover film simulation recipes for your camera
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <CameraSelector
+          onSelect={handleCameraSelect}
+          onSkip={handleSkip}
+          currentModel={cameraModel}
+          mode="page"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-bg-primary">
+      <Header
+        cameraModel={cameraModel}
+        onCameraClick={() => setShowCameraModal(true)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
+
+      {/* Filters */}
+      <div className="space-y-2 py-3">
+        <MoodFilter selected={selectedMood} onSelect={setSelectedMood} />
+        <FilmSimFilter selected={selectedSim} onSelect={setSelectedSim} />
+      </div>
+
+      {/* Grid */}
+      <main className="max-w-7xl mx-auto px-5 pb-8">
+        <MasonryGrid recipes={filteredRecipes} />
       </main>
+
+      {/* Camera modal */}
+      {showCameraModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
+          <CameraSelector
+            onSelect={handleCameraSelect}
+            onClose={() => setShowCameraModal(false)}
+            currentModel={cameraModel}
+            mode="modal"
+          />
+        </div>
+      )}
     </div>
   );
 }
